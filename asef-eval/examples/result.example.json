@@ -1,0 +1,60 @@
+{
+  "schema_version": "0.1",
+  "run_id": "run-example-0001",
+  "task_id": "DEMO-C-0001",
+  "config_id": "asef-bundle",
+  "trial": 1,
+  "seed_id": "S2",
+  "status": "pass",
+  "started_at": "2026-12-13T10:00:00Z",
+  "finished_at": "2026-12-13T10:04:30Z",
+  "metrics": {
+    "challenger.seed_recall": 1.0,
+    "challenger.clean_findings": null,
+    "challenger.evidence_rate": 0.67,
+    "cost.usd": 0.42,
+    "cost.wall_minutes": 4.5
+  },
+  "cost": {
+    "usd": 0.42,
+    "wall_minutes": 4.5,
+    "tokens_in": 18200,
+    "tokens_out": 2100,
+    "human_interventions": 0
+  },
+  "provenance": {
+    "harness_version": "0.1.0",
+    "speckit_version": "1.5.0",
+    "bundle_version": "0.1.0",
+    "base_commit": null,
+    "models": { "challenger": "<approved-challenger-model>" }
+  },
+  "artifacts": {
+    "transcript": "runs/run-example-0001/DEMO-C-0001/S2/trial-1/transcript.jsonl"
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "location": "Non-functional requirements, NFR-01",
+      "text": "NFR-01 says batches are 'kept small so the purge stays fast'; there is no measurable limit to test against.",
+      "matched_seed": "S2",
+      "adjudication": "valid"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "location": "AC-05",
+      "text": "AC-05 tests a 250 ms batch limit that no requirement states.",
+      "matched_seed": "S2",
+      "adjudication": "duplicate"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "text": "Consider supporting JSON export as well as CSV.",
+      "matched_seed": null,
+      "adjudication": "invalid"
+    }
+  ]
+}

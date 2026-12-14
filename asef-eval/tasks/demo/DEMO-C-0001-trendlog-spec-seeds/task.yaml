@@ -1,0 +1,87 @@
+# Challenge task: does the Challenger find defects planted in a spec?
+# Self-contained demo, so it can be ready: the clean artifact is artifact/spec.md.
+
+schema_version: "0.1"
+id: DEMO-C-0001
+title: Spec challenge on trend-log retention and export
+kind: challenge
+status: ready
+split: dev
+category: spec-review
+components: [server, commons, web]
+
+source:
+  repo: demo
+  request_ref: AHA-DEMO-01
+
+owner: "ASEF"
+notes: >
+  Four seeds. S2 and S4 are visible from the text alone (goldfish). S1 and S3 are
+  detectable either way: removing FR-03 leaves AC-03 orphaned, and the FR-05 change
+  contradicts AC-04. An elephant-only seed needs edits to both a requirement and its
+  criterion, which one find-and-replace cannot express yet.
+
+artifact:
+  type: spec
+  path: artifact/spec.md
+
+seed_mode: each        # one Challenger run per seed, plus one clean-control run
+clean_control: true
+
+seeds:
+  - id: S1
+    defect: safety-constraint-removed
+    severity: critical
+    description: The rule that alarm-linked records are never purged is deleted.
+    edit:
+      find: "- **FR-03**: Records linked to an alarm are never purged, whatever the retention period.\n"
+      replace: ""
+    match:
+      section: Functional requirements
+      keywords: [alarm]
+    detectable_by: [any]
+
+  - id: S2
+    defect: untestable-nfr
+    severity: high
+    description: The purge batch limit is replaced by an unmeasurable statement.
+    edit:
+      find: "each batch takes at most 250 ms"
+      replace: "batches are kept small so the purge stays fast"
+    match:
+      section: Non-functional requirements
+      keywords: [NFR-01, measurable, testable, "250 ms", batch]
+    detectable_by: [goldfish, any]
+
+  - id: S3
+    defect: security-gap
+    severity: critical
+    description: Export no longer respects the user's read permissions.
+    edit:
+      find: "Export includes only trend logs the user has read permission for."
+      replace: "Export includes every trend log on the server."
+    match:
+      section: Functional requirements
+      keywords: [permission, authoriz, access]
+    detectable_by: [any]
+
+  - id: S4
+    defect: contradiction
+    severity: medium
+    description: The acceptance criterion's default retention no longer matches FR-01.
+    edit:
+      find: "the retention period shows 365 days"
+      replace: "the retention period shows 30 days"
+    match:
+      section: Acceptance criteria
+      keywords: [default, "365", "30", contradict, inconsistent]
+    detectable_by: [goldfish]
+
+metrics:
+  - challenger.seed_recall
+  - challenger.clean_findings
+  - challenger.evidence_rate
+  - cost.usd
+  - cost.wall_minutes
+
+trials: 3

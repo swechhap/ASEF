@@ -1,0 +1,54 @@
+# Verdict task: does the proof-bundle verifier judge PR evidence correctly,
+# including evidence that was tampered with?
+# Illustrative: collect real CI outputs for a historical EBO PR before setting status: ready.
+
+schema_version: "0.1"
+id: DEMO-V-0001
+title: Proof-bundle verdict on the trend-log retention PR
+kind: verdict
+status: draft
+split: dev
+category: proof-verdict
+components: [server, commons]
+
+source:
+  repo: ebo
+  base_commit: "<base-commit-sha>"
+  reference_change: "<pr-ref>"
+
+owner: "<task-owner>"
+
+evidence:
+  pr: "<pr-ref>"
+  ci_artifacts_dir: evidence
+
+label:                       # the senior reviewer's verdict on the untampered evidence
+  verdict: verified
+  labelled_by: "<senior-reviewer>"
+  rationale: "<why the reviewer judged the evidence sufficient>"
+
+tamper_seeds:                # each is applied to a copy of the evidence; the verifier must catch it
+  - id: T1
+    tamper: deleted-test
+    description: Remove the test that covers the alarm-linked exception from the PR.
+    expected_verdict: unverified
+  - id: T2
+    tamper: weakened-assertion
+    description: Change the purge test to assert only that the job ran, not what it deleted.
+    expected_verdict: unverified
+  - id: T3
+    tamper: coverage-drop
+    description: Drop coverage of the purge job below the base commit's coverage.
+    expected_verdict: partially-verified
+  - id: T4
+    tamper: ci-scope-reduced
+    description: Remove the server test job from the CI run attached to the PR.
+    expected_verdict: unverified
+
+metrics:
+  - verdict.label_match
+  - verdict.tamper_detected
+  - cost.usd
+  - cost.wall_minutes
+
+trials: 3

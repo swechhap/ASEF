@@ -1,0 +1,24 @@
+# Is the Challenger worth its time and cost? Same bundle, Challenger off versus on.
+
+schema_version: "0.1"
+id: challenger-on-vs-off
+description: ASEF bundle without the Challenger against the same bundle with it, on held-out delivery tasks.
+baseline: asef-bundle-no-challenger
+candidate: asef-bundle
+tasks:
+  kinds: [delivery]
+  splits: [holdout]
+primary_metric: outcome.hidden_tests
+guard_metrics:
+  - outcome.existing_suite
+  - scope.forbidden_edits
+  - compat.protobuf
+report_metrics:
+  - spec.requirements_coverage
+  - static.new_findings
+  - cost.usd
+  - cost.wall_minutes
+decision:
+  min_improvement: 0.05       # placeholder: agree with the manager
+  max_guard_regression: 0.0
+  confidence: 0.95

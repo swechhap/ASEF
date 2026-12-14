@@ -1,0 +1,18 @@
+# Baseline: stock Spec Kit, built-in workflow, no ASEF bundle, no Challenger.
+
+schema_version: "0.1"
+id: stock-speckit
+description: Stock Spec Kit 1.5.0 with its built-in Full SDD Cycle workflow.
+speckit_version: "1.5.0"
+bundle: null
+workflow: speckit
+challenger:
+  enabled: false
+roles:
+  default:
+    integration: copilot
+    model: "<approved-primary-model>"
+    family: "<primary-model-family>"
+workspace:
+  isolation: container
+  network: restricted

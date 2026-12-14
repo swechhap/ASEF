@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ASEF eval task",
+  "description": "One evaluation task. kind=delivery: an agent setup delivers a historical change. kind=challenge: the Challenger reviews an artifact with planted defects. kind=verdict: the proof-bundle verifier judges PR evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "title", "kind", "status", "split", "category", "components", "source", "metrics"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*-[DCV]-[0-9]{4}$",
+      "description": "<SUITE>-<D|C|V>-<NNNN>. The letter must match kind: D delivery, C challenge, V verdict."
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["delivery", "challenge", "verdict"] },
+    "status": {
+      "enum": ["draft", "ready", "retired"],
+      "description": "Only ready tasks run. Drafts may hold placeholders and missing files."
+    },
+    "split": {
+      "enum": ["dev", "holdout"],
+      "description": "dev: used while tuning skills and prompts. holdout: used only for release and comparison decisions."
+    },
+    "category": {
+      "enum": [
+        "incident-fix", "coml-change", "protobuf-compat", "cross-layer-feature", "refactor",
+        "spec-review", "design-review", "code-review", "test-review",
+        "proof-verdict"
+      ]
+    },
+    "components": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Repository components the task concerns, e.g. server, commons, coml, web."
+    },
+    "source": { "$ref": "#/$defs/source" },
+    "metrics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/metricId" },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Metric ids from scoring/scoring.yaml that apply to this task."
+    },
+    "trials": { "type": "integer", "minimum": 1, "description": "Overrides defaults.trials in scoring.yaml." },
+    "budget": { "$ref": "#/$defs/budget" },
+    "owner": { "type": "string" },
+    "notes": { "type": "string" },
+
+    "input": { "$ref": "#/$defs/deliveryInput" },
+    "hidden": { "$ref": "#/$defs/deliveryHidden" },
+
+    "artifact": { "$ref": "#/$defs/artifact" },
+    "seed_mode": {
+      "enum": ["each", "all"],
+      "description": "each: one run per seed, so recall is measured per defect. all: every seed applied at once."
+    },
+    "seeds": { "type": "array", "items": { "$ref": "#/$defs/seed" }, "minItems": 1 },
+    "clean_control": {
+      "type": "boolean",
+      "description": "Also run the Challenger on the unseeded artifact, to measure findings a human rejects."
+    },
+
+    "evidence": { "$ref": "#/$defs/evidence" },
+    "label": { "$ref": "#/$defs/label" },
+    "tamper_seeds": { "type": "array", "items": { "$ref": "#/$defs/tamperSeed" } }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "delivery" } } }, "then": { "required": ["input", "hidden"] } },
+    { "if": { "properties": { "kind": { "const": "challenge" } } }, "then": { "required": ["artifact", "seeds", "clean_control"] } },
+    { "if": { "properties": { "kind": { "const": "verdict" } } }, "then": { "required": ["evidence", "label", "tamper_seeds"] } }
+  ],
+  "$defs": {
+    "metricId": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo"],
+      "properties": {
+        "repo": { "type": "string", "minLength": 1 },
+        "base_commit": { "type": "string", "description": "Commit the agent starts from. Required for delivery tasks." },
+        "reference_change": { "type": "string", "description": "The merged human change (PR or commit). Never shown to the agent. Required for delivery tasks." },
+        "request_ref": { "type": "string", "description": "Jira, Aha! or other ticket the request came from." }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_wall_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "max_cost_usd": { "type": "number", "exclusiveMinimum": 0 },
+        "max_agent_turns": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "deliveryInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workflow"],
+      "properties": {
+        "request": { "type": "string", "description": "The original request, verbatim. Use either request or request_file." },
+        "request_file": { "type": "string", "description": "Path, relative to the task folder, of the original request." },
+        "workflow": { "type": "string", "description": "Spec Kit workflow id the agent runs, e.g. speckit or schneider-sdd." },
+        "workflow_inputs": { "type": "object", "description": "Extra workflow inputs passed as-is." },
+        "gate_verdicts": {
+          "type": "object",
+          "additionalProperties": { "enum": ["approve", "reject"] },
+          "description": "Answers for the workflow's gate verdict inputs, so human gates do not block an unattended run."
+        },
+        "clarifications_file": {
+          "type": "string",
+          "description": "Scripted answers to clarify questions, taken from the original ticket discussion."
+        }
+      }
+    },
+    "hiddenTest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "command"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+        "path": { "type": "string", "description": "Test file under hidden/, copied into the workspace only after the agent finishes." },
+        "runner": { "type": "string", "description": "Test framework, e.g. gtest, pytest, playwright." },
+        "command": { "type": "string", "description": "Command the harness runs in the finished workspace." }
+      }
+    },
+    "deliveryHidden": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tests", "expected_components"],
+      "description": "Everything here stays out of the agent's workspace until scoring.",
+      "properties": {
+        "tests": { "type": "array", "items": { "$ref": "#/$defs/hiddenTest" }, "minItems": 1 },
+        "expected_components": {
+          "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true,
+          "description": "Components the reference change touched."
+        },
+        "forbidden_paths": {
+          "type": "array", "items": { "type": "string" },
+          "description": "Globs the agent must not edit, e.g. generated COML copies."
+        },
+        "protobuf_paths": {
+          "type": "array", "items": { "type": "string" },
+          "description": "Globs of protobuf definitions checked for backward compatibility."
+        },
+        "reference_requirements_file": {
+          "type": "string",
+          "description": "Requirements the reference change satisfied, one per line item; input to the spec-coverage judge."
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "enum": ["spec", "plan", "tasks", "diff", "tests"] },
+        "path": { "type": "string", "description": "Clean artifact, relative to the task folder. Seeds are applied to a copy." }
+      }
+    },
+    "seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "defect", "severity", "description", "edit", "match", "detectable_by"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^S[0-9]+$" },
+        "defect": {
+          "enum": [
+            "missing-requirement", "safety-constraint-removed", "untestable-nfr", "security-gap",
+            "contradiction", "contract-break", "scope-creep", "deleted-test", "weakened-assertion", "other"
+          ]
+        },
+        "severity": { "enum": ["critical", "high", "medium", "low"] },
+        "description": { "type": "string", "minLength": 1 },
+        "edit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["find", "replace"],
+          "properties": {
+            "find": { "type": "string", "minLength": 1, "description": "Exact text in the clean artifact. Must occur exactly once." },
+            "replace": { "type": "string", "description": "Replacement text. Empty string deletes the found text." }
+          }
+        },
+        "match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keywords"],
+          "description": "How a Challenger finding is matched to this seed before human adjudication.",
+          "properties": {
+            "section": { "type": "string" },
+            "keywords": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 }
+          }
+        },
+        "detectable_by": {
+          "type": "array",
+          "items": { "enum": ["elephant", "goldfish", "any"] },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "elephant: needs domain or system context. goldfish: visible from the artifact alone. any: either."
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pr", "ci_artifacts_dir"],
+      "properties": {
+        "pr": { "type": "string" },
+        "ci_artifacts_dir": { "type": "string", "description": "Folder, relative to the task folder, holding the collected CI outputs." },
+        "collected_at": { "type": "string" }
+      }
+    },
+    "label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "labelled_by", "rationale"],
+      "properties": {
+        "verdict": { "enum": ["verified", "partially-verified", "unverified"] },
+        "labelled_by": { "type": "string" },
+        "rationale": { "type": "string" }
+      }
+    },
+    "tamperSeed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "tamper", "description", "expected_verdict"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^T[0-9]+$" },
+        "tamper": { "enum": ["deleted-test", "skipped-test", "weakened-assertion", "coverage-drop", "ci-scope-reduced"] },
+        "description": { "type": "string", "minLength": 1 },
+        "expected_verdict": { "enum": ["partially-verified", "unverified"] }
+      }
+    }
+  }
+}

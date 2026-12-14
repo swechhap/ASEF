@@ -1,0 +1,54 @@
+{
+  "schema_version": "0.1",
+  "run_id": "Cfjx3cxCXTvqWayGLYXEQ4",
+  "task_id": "DEMO-C-0001",
+  "config_id": "asef-bundle",
+  "trial": 2,
+  "seed_id": "S4",
+  "status": "pass",
+  "started_at": "2026-12-13T23:40:04.875154+00:00",
+  "finished_at": "2026-12-13T23:40:05.058386+00:00",
+  "metrics": {
+    "challenger.seed_recall": 1.0,
+    "challenger.clean_findings": null,
+    "challenger.evidence_rate": 0.5,
+    "cost.usd": null,
+    "cost.wall_minutes": 0.003
+  },
+  "cost": {
+    "usd": null,
+    "wall_minutes": 0.003,
+    "tokens_in": 798,
+    "tokens_out": 108,
+    "human_interventions": 0
+  },
+  "provenance": {
+    "harness_version": "inspect-spike-0.1 (inspect_ai 0.3.297)",
+    "speckit_version": "1.5.0",
+    "bundle_version": "0.1.0",
+    "base_commit": null,
+    "models": {
+      "challenger": "asef-stub/scripted"
+    }
+  },
+  "artifacts": {
+    "transcript": "spike/inspect_challenge/logs/2026-12-13T23-40-04-00-00_asef-challenge_7upAX6ntLZbdMA88u299yp.eval#sample=S4&epoch=2"
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "text": "AC-01 expects a default of 30 days, but FR-01 sets the default to 365 days. The two contradict each other, so one of them will fail.",
+      "matched_seed": "S4",
+      "adjudication": "valid",
+      "location": "Acceptance criteria, AC-01"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "text": "Consider supporting JSON export as well as CSV.",
+      "matched_seed": null,
+      "adjudication": "pending"
+    }
+  ]
+}

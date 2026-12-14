@@ -1,0 +1,27 @@
+# Candidate: Spec Kit plus the ASEF bundle, with the Challenger on a different model family.
+
+schema_version: "0.1"
+id: asef-bundle
+description: Spec Kit 1.5.0 with ASEF bundle 0.1.0, the Schneider SDD workflow and the Challenger enabled.
+speckit_version: "1.5.0"
+bundle:
+  id: asef
+  version: "0.1.0"
+workflow: schneider-sdd
+challenger:
+  enabled: true
+  strategies: [elephant, goldfish]
+  max_revision_cycles: 2
+roles:
+  default:
+    integration: copilot
+    model: "<approved-primary-model>"
+    family: "<primary-model-family>"
+  challenger:
+    integration: copilot
+    model: "<approved-challenger-model>"
+    family: "<challenger-model-family>"   # must differ from the default family
+skills: {}
+workspace:
+  isolation: container
+  network: restricted

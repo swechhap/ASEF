@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ASEF eval comparison",
+  "description": "A paired comparison of two configurations on the same tasks, with the rule that decides the outcome.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "description", "baseline", "candidate", "tasks", "primary_metric", "decision"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Must match the file name." },
+    "description": { "type": "string", "minLength": 1 },
+    "baseline": { "type": "string", "description": "Config id." },
+    "candidate": { "type": "string", "description": "Config id." },
+    "tasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kinds"],
+      "properties": {
+        "kinds": { "type": "array", "items": { "enum": ["delivery", "challenge", "verdict"] }, "minItems": 1, "uniqueItems": true },
+        "splits": { "type": "array", "items": { "enum": ["dev", "holdout"] }, "minItems": 1, "uniqueItems": true },
+        "categories": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "primary_metric": { "$ref": "#/$defs/metricId" },
+    "guard_metrics": {
+      "type": "array", "items": { "$ref": "#/$defs/metricId" }, "uniqueItems": true,
+      "description": "Metrics that must not get worse by more than decision.max_guard_regression."
+    },
+    "report_metrics": {
+      "type": "array", "items": { "$ref": "#/$defs/metricId" }, "uniqueItems": true,
+      "description": "Reported for context; they do not decide the outcome."
+    },
+    "trials": { "type": "integer", "minimum": 1 },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_improvement", "confidence"],
+      "properties": {
+        "min_improvement": { "type": "number", "description": "Smallest paired improvement in the primary metric that counts as a win." },
+        "max_guard_regression": { "type": "number", "minimum": 0 },
+        "confidence": { "type": "number", "minimum": 0.5, "maximum": 0.999 }
+      }
+    }
+  },
+  "$defs": {
+    "metricId": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" }
+  }
+}

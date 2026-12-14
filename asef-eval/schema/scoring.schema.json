@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ASEF eval scoring configuration",
+  "description": "The metric catalog, how trials aggregate, and the release gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "defaults", "statuses", "metrics", "aggregation", "gates"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trials", "timeout_minutes", "infra_retries"],
+      "properties": {
+        "trials": { "type": "integer", "minimum": 1 },
+        "timeout_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "infra_retries": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "statuses": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "required": ["pass", "fail", "error_infra", "error_agent", "timeout", "not_run"],
+      "description": "Trial status name to meaning."
+    },
+    "metrics": { "type": "array", "items": { "$ref": "#/$defs/metric" }, "minItems": 1 },
+    "aggregation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["per_task", "reliability", "comparison"],
+      "properties": {
+        "per_task": { "const": "mean" },
+        "reliability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "k"],
+          "properties": {
+            "method": { "const": "pass_hat_k" },
+            "k": { "type": "integer", "minimum": 2 }
+          }
+        },
+        "comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "resamples", "confidence"],
+          "properties": {
+            "method": { "const": "paired_bootstrap" },
+            "resamples": { "type": "integer", "minimum": 1000 },
+            "confidence": { "type": "number", "minimum": 0.5, "maximum": 0.999 }
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/gate" }
+    }
+  },
+  "$defs": {
+    "metricId": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "applies_to", "type", "scorer", "unit", "direction", "critical", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/metricId" },
+        "applies_to": {
+          "type": "array", "items": { "enum": ["delivery", "challenge", "verdict"] }, "minItems": 1, "uniqueItems": true
+        },
+        "type": {
+          "enum": ["deterministic", "judge", "human"],
+          "description": "deterministic: computed by code. judge: a model scores against a rubric. human: a person labels it."
+        },
+        "scorer": { "type": "string", "pattern": "^[a-z_]+$", "description": "Name of the scorer the harness implements." },
+        "unit": { "enum": ["fraction", "boolean", "count", "usd", "minutes"] },
+        "direction": { "enum": ["higher_better", "lower_better"] },
+        "critical": { "type": "boolean", "description": "A trial passes only when every applicable critical metric meets pass_when." },
+        "pass_when": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "value"],
+          "properties": {
+            "op": { "enum": ["==", ">=", "<="] },
+            "value": { "type": ["number", "boolean"] }
+          }
+        },
+        "applies_when": {
+          "type": "string",
+          "description": "Condition under which the metric is computed; otherwise the trial records null (not applicable)."
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "params": { "type": "object" },
+        "judge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rubric", "samples", "family_must_differ", "calibration"],
+          "properties": {
+            "rubric": { "type": "string" },
+            "samples": { "type": "integer", "minimum": 1 },
+            "family_must_differ": {
+              "type": "boolean",
+              "description": "The judge model's family must differ from every family in the configuration under test."
+            },
+            "calibration": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["min_labelled", "min_agreement"],
+              "properties": {
+                "min_labelled": { "type": "integer", "minimum": 1 },
+                "min_agreement": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "split", "require"],
+      "properties": {
+        "description": { "type": "string" },
+        "split": { "enum": ["dev", "holdout"] },
+        "require": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["metric", "rule"],
+            "properties": {
+              "metric": { "$ref": "#/$defs/metricId" },
+              "rule": {
+                "enum": ["min", "max", "no_regression"],
+                "description": "min/max: the candidate's mean must be at least/at most value. no_regression: no worse than the current release by more than tolerance."
+              },
+              "value": { "type": ["number", "boolean"] },
+              "tolerance": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

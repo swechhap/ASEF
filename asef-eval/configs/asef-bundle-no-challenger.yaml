@@ -1,0 +1,21 @@
+# Same as asef-bundle with the Challenger switched off, to measure what the Challenger adds.
+
+schema_version: "0.1"
+id: asef-bundle-no-challenger
+description: Spec Kit 1.5.0 with ASEF bundle 0.1.0 and the Schneider SDD workflow, Challenger disabled.
+speckit_version: "1.5.0"
+bundle:
+  id: asef
+  version: "0.1.0"
+workflow: schneider-sdd
+challenger:
+  enabled: false
+roles:
+  default:
+    integration: copilot
+    model: "<approved-primary-model>"
+    family: "<primary-model-family>"
+skills: {}
+workspace:
+  isolation: container
+  network: restricted

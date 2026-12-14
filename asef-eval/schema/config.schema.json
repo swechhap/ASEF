@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ASEF eval configuration under test",
+  "description": "One agent setup: Spec Kit version, ASEF bundle version, workflow, Challenger settings, and the agent and model per role.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "description", "speckit_version", "bundle", "workflow", "challenger", "roles", "workspace"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Must match the file name." },
+    "description": { "type": "string", "minLength": 1 },
+    "speckit_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "bundle": {
+      "description": "ASEF bundle installed into the workspace, or null for stock Spec Kit.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version"],
+          "properties": {
+            "id": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "workflow": { "type": "string", "description": "Default Spec Kit workflow id; a delivery task's input.workflow overrides it." },
+    "challenger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "strategies": {
+          "type": "array",
+          "items": { "enum": ["elephant", "goldfish", "alternative", "adversarial"] },
+          "uniqueItems": true
+        },
+        "max_revision_cycles": { "type": "integer", "minimum": 0, "maximum": 5 }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "required": ["default"],
+      "additionalProperties": { "$ref": "#/$defs/role" },
+      "description": "default is used for every step without its own role; challenger is required when the Challenger is enabled."
+    },
+    "skills": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Pinned skill versions, name to version."
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["isolation", "network"],
+      "properties": {
+        "isolation": { "enum": ["container", "worktree"] },
+        "network": { "enum": ["none", "restricted", "open"] }
+      }
+    }
+  },
+  "$defs": {
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["integration", "model", "family"],
+      "properties": {
+        "integration": { "type": "string", "description": "Spec Kit integration key, e.g. copilot, claude, codex." },
+        "model": { "type": "string" },
+        "family": { "type": "string", "description": "Model family. The challenger role must use a different family from default." },
+        "reasoning_effort": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Does the ASEF bundle beat stock Spec Kit? This is the evidence that ASEF is worth having.
+
+schema_version: "0.1"
+id: stock-vs-bundle
+description: Stock Spec Kit against Spec Kit with the ASEF bundle, on held-out delivery tasks.
+baseline: stock-speckit
+candidate: asef-bundle
+tasks:
+  kinds: [delivery]
+  splits: [holdout]
+primary_metric: outcome.hidden_tests
+guard_metrics:
+  - outcome.existing_suite
+  - outcome.build
+  - scope.forbidden_edits
+  - compat.protobuf
+report_metrics:
+  - scope.component_recall
+  - static.new_findings
+  - spec.requirements_coverage
+  - cost.usd
+  - cost.wall_minutes
+  - cost.human_interventions
+decision:
+  min_improvement: 0.05       # placeholder: agree with the manager
+  max_guard_regression: 0.0
+  confidence: 0.95

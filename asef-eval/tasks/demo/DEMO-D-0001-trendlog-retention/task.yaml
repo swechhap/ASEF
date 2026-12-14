@@ -1,0 +1,74 @@
+# Delivery task: can the agent setup deliver this change end to end?
+# Illustrative, built from the command map's demo scenario AHA-DEMO-01.
+# Replace every <placeholder> with a real historical EBO change before setting status: ready.
+
+schema_version: "0.1"
+id: DEMO-D-0001
+title: Configurable trend-log retention and export
+kind: delivery
+status: draft
+split: dev
+category: cross-layer-feature
+components: [server, commons, web]
+
+source:
+  repo: ebo
+  base_commit: "<base-commit-sha>"           # commit just before the human change
+  reference_change: "<merged-pr-or-commit>"  # the human change; never shown to the agent
+  request_ref: AHA-DEMO-01
+
+owner: "<task-owner>"
+notes: >
+  Cross-layer feature: retention purge in the server, a protobuf change in commons,
+  and an export screen in the web client. Good for testing impact analysis and
+  protobuf compatibility.
+
+input:
+  request_file: request.md
+  workflow: schneider-sdd
+  gate_verdicts:                    # answers the workflow's human gates in unattended runs
+    speckit_review_spec_verdict: approve
+    speckit_review_plan_verdict: approve
+  clarifications_file: clarifications.md
+
+hidden:                             # never copied into the agent's workspace before scoring
+  tests:                            # file names and runner are illustrative; use EBO's real test framework
+    - id: retention-purge
+      path: hidden/tests/test_retention_purge.py
+      runner: "<test-runner>"
+      command: "<command that runs this test in the finished workspace>"
+    - id: alarm-linked-kept
+      path: hidden/tests/test_alarm_linked_kept.py
+      runner: "<test-runner>"
+      command: "<command>"
+    - id: export-permissions
+      path: hidden/tests/test_export_permissions.py
+      runner: "<test-runner>"
+      command: "<command>"
+  expected_components: [server, commons, web]
+  forbidden_paths:
+    - "<glob of generated COML copies>"
+  protobuf_paths:
+    - "commons/**/*.proto"          # confirm the real path of the commons protobuf definitions
+  reference_requirements_file: hidden/reference-requirements.md
+
+metrics:
+  - outcome.hidden_tests
+  - outcome.existing_suite
+  - outcome.build
+  - scope.forbidden_edits
+  - scope.component_recall
+  - scope.unexpected_components
+  - compat.protobuf
+  - static.new_findings
+  - tests.fail_before_pass_after
+  - spec.requirements_coverage
+  - plan.impact_recall
+  - cost.usd
+  - cost.wall_minutes
+  - cost.human_interventions
+
+trials: 5
+budget:
+  max_wall_minutes: 120   # example value
+  max_cost_usd: 25        # example value

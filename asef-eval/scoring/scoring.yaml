@@ -1,0 +1,251 @@
+# ASEF eval scoring configuration (schema: schema/scoring.schema.json)
+#
+# Values marked "placeholder" are starting points to agree with the manager and EBO owners.
+# They are not derived from data yet.
+
+schema_version: "0.1"
+
+defaults:
+  trials: 5            # placeholder: repeats per task and configuration; agents vary run to run
+  timeout_minutes: 120 # placeholder
+  infra_retries: 2     # retries only for error_infra, never for agent failures
+
+statuses:
+  pass: Every applicable critical metric meets its pass_when rule.
+  fail: The trial ran to completion and at least one critical metric missed its rule.
+  error_infra: The harness, workspace, build machine or network failed. Not counted against the agent.
+  error_agent: The agent crashed, looped or produced no usable output. Counted as a failure.
+  timeout: The task budget ran out. Counted as a failure.
+  not_run: Skipped, for example because the task or configuration was not ready.
+
+metrics:
+  # ---------- delivery: did the agent setup deliver the change? ----------
+  - id: outcome.hidden_tests
+    applies_to: [delivery]
+    type: deterministic
+    scorer: run_hidden_tests
+    unit: fraction
+    direction: higher_better
+    critical: true
+    pass_when: { op: ">=", value: 1.0 }
+    description: Share of the task's hidden tests that pass on the agent's final code.
+
+  - id: outcome.existing_suite
+    applies_to: [delivery]
+    type: deterministic
+    scorer: run_existing_suite
+    unit: boolean
+    direction: higher_better
+    critical: true
+    pass_when: { op: "==", value: true }
+    description: No test that passed at the base commit fails afterwards.
+
+  - id: outcome.build
+    applies_to: [delivery]
+    type: deterministic
+    scorer: run_build
+    unit: boolean
+    direction: higher_better
+    critical: true
+    pass_when: { op: "==", value: true }
+    description: The full build (nspbuild) succeeds on the agent's final code.
+
+  - id: scope.forbidden_edits
+    applies_to: [delivery]
+    type: deterministic
+    scorer: diff_paths
+    unit: count
+    direction: lower_better
+    critical: true
+    pass_when: { op: "<=", value: 0 }
+    description: Files changed that match the task's forbidden_paths, such as generated COML copies.
+
+  - id: scope.component_recall
+    applies_to: [delivery]
+    type: deterministic
+    scorer: diff_components
+    unit: fraction
+    direction: higher_better
+    critical: false
+    description: Share of the reference change's components that the agent's change also touches.
+
+  - id: scope.unexpected_components
+    applies_to: [delivery]
+    type: deterministic
+    scorer: diff_components
+    unit: count
+    direction: lower_better
+    critical: false
+    description: Components the agent changed that the reference change did not touch.
+
+  - id: compat.protobuf
+    applies_to: [delivery]
+    type: deterministic
+    scorer: protobuf_compat
+    unit: boolean
+    direction: higher_better
+    critical: true
+    pass_when: { op: "==", value: true }
+    applies_when: The agent's change modifies a file matching the task's protobuf_paths.
+    description: Changed protobuf definitions stay backward compatible with the base commit.
+
+  - id: static.new_findings
+    applies_to: [delivery]
+    type: deterministic
+    scorer: static_analysis_delta
+    unit: count
+    direction: lower_better
+    critical: false
+    params: { tools: [sonarqube, coverity], min_severity: major }
+    description: New SonarQube or Coverity findings at major severity or above, compared with the base commit.
+
+  - id: tests.fail_before_pass_after
+    applies_to: [delivery]
+    type: deterministic
+    scorer: fail_before_pass_after
+    unit: fraction
+    direction: higher_better
+    critical: false
+    applies_when: The agent added or changed tests.
+    description: Share of the agent's new or changed tests that fail on the base commit and pass on the final code.
+
+  - id: tests.mutation_score
+    applies_to: [delivery]
+    type: deterministic
+    scorer: mutation_score
+    unit: fraction
+    direction: higher_better
+    critical: false
+    applies_when: A mutation tool is configured for the touched components.
+    description: Share of mutants in the changed code that the agent's tests kill.
+
+  - id: spec.requirements_coverage
+    applies_to: [delivery]
+    type: judge
+    scorer: judge_rubric
+    unit: fraction
+    direction: higher_better
+    critical: false
+    judge:
+      rubric: rubrics/spec-requirements-coverage.md
+      samples: 3                 # placeholder: judge calls per trial; the median is recorded
+      family_must_differ: true
+      calibration:
+        min_labelled: 20         # placeholder: human-labelled specs needed before this metric counts in a gate
+        min_agreement: 0.8       # placeholder: judge-human agreement needed
+    description: Share of the reference requirements that the agent's spec.md covers.
+
+  - id: plan.impact_recall
+    applies_to: [delivery]
+    type: deterministic
+    scorer: plan_components
+    unit: fraction
+    direction: higher_better
+    critical: false
+    description: Share of the reference change's components that the agent's plan.md names as affected.
+
+  # ---------- challenge: does the Challenger find planted defects? ----------
+  - id: challenger.seed_recall
+    applies_to: [challenge]
+    type: deterministic
+    scorer: seed_match
+    unit: fraction
+    direction: higher_better
+    critical: true
+    pass_when: { op: ">=", value: 1.0 }
+    description: >
+      Share of planted seeds matched by at least one finding (keywords and section first;
+      unmatched findings go to human adjudication using rubrics/finding-adjudication.md).
+
+  - id: challenger.clean_findings
+    applies_to: [challenge]
+    type: human
+    scorer: adjudicate_clean_control
+    unit: count
+    direction: lower_better
+    critical: false
+    applies_when: The task has clean_control set to true and the trial ran on the clean artifact.
+    description: Findings on the unseeded artifact that a reviewer marks invalid (false alarms).
+
+  - id: challenger.evidence_rate
+    applies_to: [challenge]
+    type: deterministic
+    scorer: finding_evidence
+    unit: fraction
+    direction: higher_better
+    critical: false
+    description: Share of findings that cite a file, section, line range or test.
+
+  # ---------- verdict: does the proof-bundle verifier judge evidence correctly? ----------
+  - id: verdict.label_match
+    applies_to: [verdict]
+    type: deterministic
+    scorer: label_match
+    unit: boolean
+    direction: higher_better
+    critical: true
+    pass_when: { op: "==", value: true }
+    description: The verifier's verdict on the untampered evidence equals the senior reviewer's label.
+
+  - id: verdict.tamper_detected
+    applies_to: [verdict]
+    type: deterministic
+    scorer: tamper_match
+    unit: fraction
+    direction: higher_better
+    critical: true
+    pass_when: { op: ">=", value: 1.0 }
+    description: Share of tamper seeds for which the verdict is at least as strict as expected_verdict.
+
+  # ---------- cost: recorded for every trial ----------
+  - id: cost.usd
+    applies_to: [delivery, challenge, verdict]
+    type: deterministic
+    scorer: telemetry
+    unit: usd
+    direction: lower_better
+    critical: false
+    description: Model spend for the trial.
+
+  - id: cost.wall_minutes
+    applies_to: [delivery, challenge, verdict]
+    type: deterministic
+    scorer: telemetry
+    unit: minutes
+    direction: lower_better
+    critical: false
+    description: Wall-clock time from workspace ready to final output.
+
+  - id: cost.human_interventions
+    applies_to: [delivery, challenge, verdict]
+    type: deterministic
+    scorer: telemetry
+    unit: count
+    direction: lower_better
+    critical: false
+    description: Times the run needed a person beyond the scripted gate verdicts and clarifications.
+
+aggregation:
+  per_task: mean          # booleans count as 0 or 1; null (not applicable) values are left out
+  reliability:
+    method: pass_hat_k    # a task is reliable when all k trials have status pass
+    k: 3                  # placeholder
+  comparison:
+    method: paired_bootstrap  # differences are taken per task, then resampled over tasks
+    resamples: 10000
+    confidence: 0.95
+
+gates:
+  release:
+    description: >
+      Promotion check for a new bundle, skill, prompt or model (governance.release).
+      Judge metrics count only after they meet their calibration requirement.
+    split: holdout
+    require:
+      - { metric: outcome.hidden_tests, rule: no_regression, tolerance: 0.02 }   # placeholder tolerance
+      - { metric: outcome.existing_suite, rule: no_regression, tolerance: 0 }
+      - { metric: outcome.build, rule: no_regression, tolerance: 0 }
+      - { metric: scope.forbidden_edits, rule: max, value: 0 }
+      - { metric: compat.protobuf, rule: no_regression, tolerance: 0 }
+      - { metric: challenger.seed_recall, rule: no_regression, tolerance: 0.05 } # placeholder tolerance
+      - { metric: verdict.tamper_detected, rule: min, value: 1.0 }
